@@ -133,4 +133,27 @@ if(sq&&window.ND_INDEX){var res=document.getElementById('s-res'),stat=document.g
    var li=document.createElement('li');li.innerHTML='<a href="'+r.u+'">'+escH(r.t)+'</a><small>'+escH(r.p)+'</small><p>'+h+'</p>';res.appendChild(li)})}
  var m=location.search.match(/[?&]q=([^&]*)/);if(m){sq.value=decodeURIComponent(m[1].replace(/\+/g,' '));run(sq.value)}
  document.getElementById('s-form').onsubmit=function(e){e.preventDefault();run(sq.value);try{history.replaceState(null,'','?q='+encodeURIComponent(sq.value))}catch(err){}};}
+  // High-res woodblock plate click-to-zoom lightbox
+  document.addEventListener('click', function(ev) {
+    var img = ev.target && ev.target.closest ? ev.target.closest('.woodblock-plate img') : null;
+    if (!img) return;
+    var lb = document.createElement('div');
+    lb.className = 'sd-lightbox';
+    var big = document.createElement('img');
+    big.src = img.src;
+    big.alt = img.alt || '';
+    lb.appendChild(big);
+    var fig = img.closest('figure');
+    var cap = fig && fig.querySelector('figcaption');
+    if (cap && cap.textContent) {
+      var p = document.createElement('p');
+      p.textContent = cap.textContent;
+      lb.appendChild(p);
+    }
+    var close = function() { lb.remove(); document.removeEventListener('keydown', onKey); };
+    var onKey = function(k) { if (k.key === 'Escape') close(); };
+    lb.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(lb);
+  });
 })();
