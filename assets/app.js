@@ -90,12 +90,12 @@ function show(msg,link){now.innerHTML='';if(!msg){now.hidden=true;return}var b=d
  if(link){now.appendChild(document.createTextNode((LG==='zh'?'':' ')+link.t));var a=document.createElement('a');a.href=link.u;a.textContent=W.open+' →';now.appendChild(a)}now.hidden=false}
 function meta(){if(!('mediaSession' in navigator)||!window.MediaMetadata)return;try{navigator.mediaSession.metadata=new MediaMetadata({title:L[i].t,artist:W.site,album:D.b})}catch(e){}}
 function go(j){if(j<0||j>=L.length)return;i=j;au.src=L[i].s;meta();if(L[i].c===cid)show('');else show(W.now+(LG==='zh'?'：':(LG==='fr'?' :':':')),L[i]);var p=au.play();if(p&&p.catch)p.catch(function(){})}
-au.addEventListener('ended',function(){s(KP,null);if(!on())return;if(i+1<L.length)go(i+1);else show(W.end)});
-au.addEventListener('play',meta);
+au.addEventListener('ended',function(){if(window.__ndTrack)window.__ndTrack.audioDone(L[i].c);s(KP,null);if(!on())return;if(i+1<L.length)go(i+1);else show(W.end)});
+au.addEventListener('play',function(){meta();if(window.__ndTrack)window.__ndTrack.audioPlay(L[i].c)});
 if('mediaSession' in navigator){try{navigator.mediaSession.setActionHandler('nexttrack',function(){go(i+1)});
  navigator.mediaSession.setActionHandler('previoustrack',function(){if(au.currentTime>5)au.currentTime=0;else go(i-1)})}catch(e){}}
 // 记住听到哪里（每章一个位置，只记最近一章）；回到那一章的页面时从那里继续
-var last=0;au.addEventListener('timeupdate',function(){var t=au.currentTime;if(t>10&&Math.abs(t-last)>=5){last=t;s(KP,JSON.stringify({c:L[i].c,t:Math.floor(t)}))}});
+var last=0;au.addEventListener('timeupdate',function(){var t=au.currentTime;if(window.__ndTrack&&((t>=30)||(au.duration&&au.duration<60&&t>=au.duration*0.5&&t>=5)))window.__ndTrack.audio30s(L[i].c);if(t>10&&Math.abs(t-last)>=5){last=t;s(KP,JSON.stringify({c:L[i].c,t:Math.floor(t)}))}});
 var sv=null;try{sv=JSON.parse(g(KP)||'null')}catch(e){}
 if(sv&&sv.c===cid&&sv.t>10){show(W.resume(mm(sv.t)));var once=function(){au.removeEventListener('play',once);if(L[i].c!==cid)return;var seek=function(){try{au.currentTime=sv.t}catch(e){}};
  if(au.readyState>=1)seek();else au.addEventListener('loadedmetadata',seek,{once:true});show('')};au.addEventListener('play',once)}
@@ -156,4 +156,70 @@ if(sq&&window.ND_INDEX){var res=document.getElementById('s-res'),stat=document.g
     document.addEventListener('keydown', onKey);
     document.body.appendChild(lb);
   });
+// 轻量匿名访问与音频播放统计（Abacus 计数器 + 可选 GoatCounter 双引擎，零 Cookie，支持本机排除）
+(function(){
+  var NS='somadao-web-v1',API='https://abacus.jasoncameron.dev/hit/'+NS+'/';
+  var isBot=function(){return !!(navigator.webdriver||/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(navigator.userAgent||''))};
+  var skip=function(){
+    if(isBot())return true;
+    if(location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/i.test(location.hostname))return true;
+    if(/\/stats\.html$/i.test(location.pathname))return true;
+    try{if(localStorage.getItem('nd-notrack')==='1')return true}catch(e){}
+    return false;
+  };
+  var dayKey=function(){var n=new Date();return n.getUTCFullYear()+String(n.getUTCMonth()+1).padStart(2,'0')+String(n.getUTCDate()).padStart(2,'0')};
+  var safe=function(k){return String(k||'').replace(/[^a-zA-Z0-9_-]/g,'_')};
+  var hit=function(k){try{fetch(API+encodeURIComponent(safe(k)),{method:'GET',mode:'cors',keepalive:true,cache:'no-store'}).catch(function(){})}catch(e){}};
+  var gc=function(path,title){try{if(window.goatcounter&&typeof window.goatcounter.count==='function')window.goatcounter.count({path:path,title:title||path,event:true})}catch(e){}};
+  var seen=function(sk){try{if(sessionStorage.getItem(sk))return true;sessionStorage.setItem(sk,'1');return false}catch(e){return false}};
+  var bookFrom=function(cid){var m=String(cid||location.pathname).match(/\b(b\d{2})\b/);return m?m[1]:''};
+
+  window.__ndTrack={
+    ns:NS,
+    audioPlay:function(cid){
+      if(skip()||!cid)return;
+      if(seen('nd-ap-'+LG+'-'+cid))return;
+      var bk=bookFrom(cid),dk=dayKey();
+      hit('au_play_total');hit('au_d_'+dk);hit('au_'+LG);
+      if(bk)hit('au_'+bk);
+      hit('au_ch_'+LG+'_'+cid);
+      gc('/event/audio-play/'+LG+'/'+cid,'Audio Play: '+cid);
+    },
+    audio30s:function(cid){
+      if(skip()||!cid)return;
+      if(seen('nd-a30-'+LG+'-'+cid))return;
+      hit('au_30s_total');
+      hit('au_30s_ch_'+LG+'_'+cid);
+      gc('/event/audio-30s/'+LG+'/'+cid,'Audio 30s: '+cid);
+    },
+    audioDone:function(cid){
+      if(skip()||!cid)return;
+      if(seen('nd-ad-'+LG+'-'+cid))return;
+      hit('au_done_total');
+      gc('/event/audio-done/'+LG+'/'+cid,'Audio Done: '+cid);
+    }
+  };
+
+  if(skip())return;
+  setTimeout(function(){
+    if(skip())return;
+    var dk=dayKey(),bk=bookFrom(),chEl=document.querySelector('article.chapter[id]'),cid=chEl?chEl.id:'';
+    hit('pv_total');
+    hit('pv_d_'+dk);
+    hit('pv_'+LG);
+    if(bk)hit('pv_'+bk);
+    if(cid&&!seen('nd-pv-'+LG+'-'+cid))hit('pv_ch_'+LG+'_'+cid);
+    try{if(!localStorage.getItem('nd-uid')){localStorage.setItem('nd-uid','1');hit('uv_total')}}catch(e){}
+    if(!seen('nd-ref')){
+      var r=(document.referrer||'').toLowerCase(),rk='ref_direct';
+      if(r){
+        if(/t\.co|x\.com|twitter\.com/.test(r))rk='ref_x';
+        else if(/google\.|bing\.|duckduckgo\.|baidu\.|yahoo\.|yandex\./.test(r))rk='ref_google';
+        else if(r.indexOf(location.hostname)>=0)rk='';
+        else rk='ref_other';
+      }
+      if(rk)hit(rk);
+    }
+  },600);
+})();
 })();
