@@ -419,3 +419,12 @@ html[lang=en] blockquote.yuanwen,html[lang=fr] blockquote.yuanwen{letter-spacing
 .st-res-box{border:1px solid var(--line-strong);background:var(--card);border-radius:8px;padding:14px 16px;font:13.5px/1.7 var(--sans)}
 .st-note{margin-top:26px;border:1px solid var(--line);border-radius:8px;padding:14px 16px;font:12.5px/1.75 var(--sans);color:var(--muted)}
 .st-note summary{cursor:pointer;font-weight:600;color:var(--text)}
+/* 行路可听：每本书「从第一章开始听」 */
+.h-lbooks{display:flex;flex-direction:column;border-top:1px solid var(--line-strong)}
+.h-lb-t{display:flex;flex-direction:column;gap:2px;margin:12px 0 6px}.h-lb-t b{font:600 15px var(--sans)}.h-lb-t small{font:13px var(--sans);color:var(--muted)}
+.h-lb{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);text-decoration:none;transition:background .25s}
+.h-lb:hover{background:color-mix(in srgb,var(--paper-2) 60%,transparent)}
+.h-lb span{flex:1;font:600 14.5px var(--sans)}.h-lb small{font:12.5px var(--sans);color:var(--muted);white-space:nowrap}
+.h-lb em{font-style:normal;color:var(--seal);font-size:13px}
+.h-ytv{margin-bottom:24px}
+#listen-here{scroll-margin-top:80px}
